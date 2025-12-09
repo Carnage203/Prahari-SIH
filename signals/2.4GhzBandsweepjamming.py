@@ -75,30 +75,41 @@ class sweepjammer(gr.top_block, Qt.QWidget):
 
         self.qtgui_sink_x_0.enable_rf_freq(False)
         self.top_layout.addWidget(self._qtgui_sink_x_0_win)
-        self.iio_pluto_source_0 = iio.fmcomms2_source_fc32(uri if uri else iio.get_pluto_uri(), [True, True], 32768)
-        self.iio_pluto_source_0.set_len_tag_key('packet_len')
-        self.iio_pluto_source_0.set_frequency(2420000000)
-        self.iio_pluto_source_0.set_samplerate(samp_rate)
-        self.iio_pluto_source_0.set_gain_mode(0, 'slow_attack')
-        self.iio_pluto_source_0.set_gain(0, 64)
-        self.iio_pluto_source_0.set_quadrature(True)
-        self.iio_pluto_source_0.set_rfdc(True)
-        self.iio_pluto_source_0.set_bbdc(True)
-        self.iio_pluto_source_0.set_filter_params('Auto', '', 0, 0)
-        self.iio_pluto_sink_0 = iio.fmcomms2_sink_fc32(uri if uri else iio.get_pluto_uri(), [True, True], 32768, False)
-        self.iio_pluto_sink_0.set_len_tag_key('')
-        self.iio_pluto_sink_0.set_bandwidth(20000000)
-        self.iio_pluto_sink_0.set_frequency(2420000000)
-        self.iio_pluto_sink_0.set_samplerate(samp_rate)
-        self.iio_pluto_sink_0.set_attenuation(0, 10.0)
-        self.iio_pluto_sink_0.set_filter_params('Auto', '', 0, 0)
+        # Try to create FMComms2 (PlutoSDR) source/sink. If device is not available,
+        # fall back to simulation-only mode (keep GUI running without hardware).
+        self.hw_available = False
+        try:
+            self.iio_pluto_source_0 = iio.fmcomms2_source_fc32(uri if uri else iio.get_pluto_uri(), [True, True], 32768)
+            self.iio_pluto_source_0.set_len_tag_key('packet_len')
+            self.iio_pluto_source_0.set_frequency(2420000000)
+            self.iio_pluto_source_0.set_samplerate(samp_rate)
+            self.iio_pluto_source_0.set_gain_mode(0, 'slow_attack')
+            self.iio_pluto_source_0.set_gain(0, 64)
+            self.iio_pluto_source_0.set_quadrature(True)
+            self.iio_pluto_source_0.set_rfdc(True)
+            self.iio_pluto_source_0.set_bbdc(True)
+            self.iio_pluto_source_0.set_filter_params('Auto', '', 0, 0)
+            self.iio_pluto_sink_0 = iio.fmcomms2_sink_fc32(uri if uri else iio.get_pluto_uri(), [True, True], 32768, False)
+            self.iio_pluto_sink_0.set_len_tag_key('')
+            self.iio_pluto_sink_0.set_bandwidth(20000000)
+            self.iio_pluto_sink_0.set_frequency(2420000000)
+            self.iio_pluto_sink_0.set_samplerate(samp_rate)
+            self.iio_pluto_sink_0.set_attenuation(0, 10.0)
+            self.iio_pluto_sink_0.set_filter_params('Auto', '', 0, 0)
+            self.hw_available = True
+        except Exception as exc:
+            print(f"PlutoSDR / IIO device not available, running in simulation-only mode: {exc}")
+            self.iio_pluto_source_0 = None
+            self.iio_pluto_sink_0 = None
         self.blocks_vco_c_0 = blocks.vco_c(samp_rate, (6.282 * 102400), 1)
         self.analog_sig_source_x_0 = analog.sig_source_f(samp_rate, analog.GR_SAW_WAVE, 100, 2, (-1), 0)
         ##################################################
         # Connections
         ##################################################
         self.connect((self.analog_sig_source_x_0, 0), (self.blocks_vco_c_0, 0))
-        self.connect((self.blocks_vco_c_0, 0), (self.iio_pluto_sink_0, 0))
+        # connect VCO to hardware sink only if available; always connect to local GUI sink
+        if self.hw_available and self.iio_pluto_sink_0 is not None:
+            self.connect((self.blocks_vco_c_0, 0), (self.iio_pluto_sink_0, 0))
         self.connect((self.blocks_vco_c_0, 0), (self.qtgui_sink_x_0, 0))
         ##################################################
         # Frequency Sweep
@@ -118,7 +129,12 @@ class sweepjammer(gr.top_block, Qt.QWidget):
             self.current_freq = self.start_freq
         lower_freq = self.current_freq - self.bandwidth / 2
         upper_freq = self.current_freq + self.bandwidth / 2
-        self.iio_pluto_sink_0.set_frequency(self.current_freq)
+        # only set hardware frequency if sink is available
+        if getattr(self, 'iio_pluto_sink_0', None) is not None:
+            try:
+                self.iio_pluto_sink_0.set_frequency(self.current_freq)
+            except Exception:
+                pass
         print(f"Processing frequency: {self.current_freq} Hz")
         print(f"Processing frequency range: {lower_freq} Hz - {upper_freq} Hz")
         self.current_freq += self.step_freq
@@ -142,8 +158,16 @@ class sweepjammer(gr.top_block, Qt.QWidget):
     def set_samp_rate(self, samp_rate):
         self.samp_rate = samp_rate
         self.analog_sig_source_x_0.set_sampling_freq(self.samp_rate)
-        self.iio_pluto_sink_0.set_samplerate(self.samp_rate)
-        self.iio_pluto_source_0.set_samplerate(self.samp_rate)
+        if getattr(self, 'iio_pluto_sink_0', None) is not None:
+            try:
+                self.iio_pluto_sink_0.set_samplerate(self.samp_rate)
+            except Exception:
+                pass
+        if getattr(self, 'iio_pluto_source_0', None) is not None:
+            try:
+                self.iio_pluto_source_0.set_samplerate(self.samp_rate)
+            except Exception:
+                pass
         self.qtgui_sink_x_0.set_frequency_range(0, self.samp_rate)
 
 def argument_parser():
