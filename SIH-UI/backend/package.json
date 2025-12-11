@@ -1,0 +1,23 @@
+{
+  "name": "anti-drone-backend",
+  "version": "1.0.0",
+  "description": "Real-time Anti Drone Radar System backend (Express + Socket.IO)",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "lint": "echo \"No linter configured\""
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.1",
+    "express": "^4.19.2",
+    "helmet": "^7.1.0",
+    "dayjs": "^1.11.13",
+    "node-cron": "^3.0.3",
+    "socket.io": "^4.7.5",
+    "uuid": "^9.0.1"
+  }
+}
+
