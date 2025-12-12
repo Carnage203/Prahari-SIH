@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { useDroneSystem } from '../context/DroneSystemContext.jsx';
+import { formatISTTime } from '../utils/timeUtils.js';
 
 const levelColor = (level) => {
   if (level === 'alert') return 'text-red-400';
@@ -25,7 +26,7 @@ const SystemLogs = () => {
       <div ref={listRef} className="flex-1 overflow-y-auto space-y-1">
         {logs.map((log, idx) => (
           <div key={idx} className="text-xs font-mono">
-            <span className="text-slate-500 mr-2">{new Date(log.timestamp).toLocaleTimeString()}</span>
+            <span className="text-slate-500 mr-2">{formatISTTime(log.timestamp)}</span>
             <span className={`${levelColor(log.level)} mr-2`}>{log.level?.toUpperCase?.()}</span>
             <span className="text-slate-100">{log.message}</span>
           </div>

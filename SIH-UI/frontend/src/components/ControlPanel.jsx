@@ -1,12 +1,21 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { RefreshCcw } from 'lucide-react';
 import { useDroneSystem } from '../context/DroneSystemContext.jsx';
+import { getCurrentISTTime } from '../utils/timeUtils.js';
 
 const locations = ['Rakshak', 'Sentinel', 'Guardian'];
 
 const ControlPanel = () => {
   const [location, setLocation] = useState('Rakshak');
+  const [currentTime, setCurrentTime] = useState(getCurrentISTTime());
   const { connected } = useDroneSystem();
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setCurrentTime(getCurrentISTTime());
+    }, 1000);
+    return () => clearInterval(interval);
+  }, []);
 
   return (
     <div className="panel flex items-center justify-between">
@@ -38,8 +47,8 @@ const ControlPanel = () => {
           <RefreshCcw size={18} />
         </button>
         <div className="text-right">
-          <p className="text-xs text-slate-400">UTC</p>
-          <p className="font-mono">{new Date().toUTCString().slice(17, 25)}</p>
+          <p className="text-xs text-slate-400">IST</p>
+          <p className="font-mono">{currentTime}</p>
           <p className={`text-xs ${connected ? 'text-green-400' : 'text-red-400'}`}>
             {connected ? 'Connected' : 'Disconnected'}
           </p>
